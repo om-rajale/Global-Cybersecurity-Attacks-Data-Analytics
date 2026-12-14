@@ -1,88 +1,118 @@
-# Global Cybersecurity Attacks Data Analytics 🛡️
+# CyberLens 🛡️ — Global Cybersecurity Attacks Analytics Platform
 
-An interactive web application and data analytics dashboard built with **Python**, **Streamlit**, and **Plotly** to explore, visualize, and analyze global cybersecurity attack trends and patterns.
+An end-to-end **data analytics platform** over 40,000 network attack events:
+a real **ETL pipeline**, a **SQLite analytics warehouse** queried with
+window-function SQL, an interactive **BI dashboard**, a **risk-scoring &
+triage engine**, **machine learning** with honest evaluation, and a
+**data-quality / duplicate-detection** module.
 
----
-
-## 🚀 Features
-
-- **Interactive Dashboard:** Dynamic filtering and real-time visualization of cyber attack statistics.
-- **Visual Analytics:** Built with Plotly to render responsive charts, including:
-  - Target Destination Port distributions (Pie charts).
-  - Services Under Pressure breakdown (Horizontal bar charts).
-- **Data-Driven Insights:** Powered by a comprehensive cybersecurity telemetry dataset (`cybersecurity_attacks.csv`).
-- **Clean Architecture:** Modular separation of concerns between core application logic (`app.py`) and supplementary components (`extras.py`).
+Built with **Python · Pandas · SQL (SQLite) · Plotly · Streamlit · scikit-learn**.
 
 ---
 
-## 📁 Project Structure
+## 🚀 Quick start (3 commands)
 
-```text
-DV cyber attack/
-│
-├── .idea/                      # PyCharm configuration files
-├── venv/                       # Python virtual environment
-├── app.py                      # Main Streamlit application entry point
-├── extras.py                   # Helper functions and auxiliary layout components
-├── cybersecurity_attacks.csv   # Primary dataset containing attack telemetry
-└── README.md                   # Project documentation
-```
-
----
-
-## 🛠️ Tech Stack
-
-- **Frontend & App Framework:** [Streamlit](https://streamlit.io/)
-- **Data Processing:** [Pandas](https://pandas.pydata.org/), [NumPy](https://numpy.org/)
-- **Data Visualization:** [Plotly](https://plotly.com/python/)
-- **Language:** Python 3.12+
-
----
-
-## ⚙️ Installation and Setup
-
-Follow these steps to run the project locally on your machine:
-
-### 1. Clone the Repository
 ```bash
-git clone https://github.com/om-rajale/Global-Cybersecurity-Attacks-Data-Analytics.git
-cd Global-Cybersecurity-Attacks-Data-Analytics
+pip install -r requirements.txt
+streamlit run app.py          # ETL + warehouse build run automatically
+pytest -q                     # optional: run the test suite
 ```
 
-### 2. Set Up a Virtual Environment (Optional but Recommended)
-```bash
-python -m venv venv
-```
-* **Activate on Windows (PowerShell):**
-  ```powershell
-  & "./venv/Scripts/Activate.ps1"
-  ```
-* **Activate on macOS/Linux:**
-  ```bash
-  source venv/bin/activate
-  ```
+The app opens at `http://localhost:8501`. First launch takes ~20–30 s while
+the ETL pipeline cleans the raw CSV and builds `cyberlens.db`; afterwards
+everything is cached.
 
-### 3. Install Dependencies
-Install the required Python libraries:
-```bash
-pip install streamlit pandas plotly numpy
+---
+
+## 🧭 What's inside
+
+| Tab | What it shows | Skills it demonstrates |
+|---|---|---|
+| 📊 Overview | KPI cards, weekly volume, attack/severity mix, segment comparison | BI design, KPI definition |
+| 📈 Trends & Forecast | Monthly trends, weekday×hour heatmap, 8-week volume forecast with 95% band | time-series analysis, forecasting |
+| 🌐 Network Intel | Top states/ports, protocol→service sunburst, repeat-offender IP hunting | entity-level aggregation |
+| 🎯 Risk, Triage & ML | Composite risk score → P1–P4 triage queues, IsolationForest anomaly detection, RandomForest severity model **evaluated against a baseline** | explainable scoring, ML evaluation discipline |
+| 🧪 Data Quality | Composite quality score, 8 integrity checks, null profiling, **configurable near-duplicate detection** | data validation, dedup logic |
+| 🧮 SQL Lab | 7 curated analyses with visible SQL (CTEs, `LAG`, `RANK`, `SUM OVER`) + a guarded read-only query console | production-style SQL |
+
+---
+
+## 🏗️ Architecture
+
+```
+cybersecurity_attacks.csv  (40K raw events, 25 columns)
+        │
+        ▼
+src/etl.py        extract → transform (types, flags, features) → validate
+        │
+        ├──────────────► src/quality.py   integrity checks · null profile ·
+        │                                 near-duplicate detection
+        ▼
+src/db.py         SQLite warehouse (indexed `events` table, read-only guard)
+        │
+        ├──► src/sql_library.py   curated window-function SQL analyses
+        ├──► src/scoring.py       risk score (documented weights) → triage queues
+        ├──► src/ml.py            severity model + IsolationForest + forecast
+        ▼
+app.py            Streamlit BI layer (6 tabs, global filters, CSV export)
 ```
 
-### 4. Run the Streamlit Application
-Launch the dashboard locally:
-```bash
-streamlit run app.py
+Design choices worth noting:
+
+- **ETL is separated from the UI** — `python -m src.etl` runs headless; the
+  dashboard is just a consumer of the cleaned schema.
+- **SQL is first-class, not hidden** — every curated analysis displays its
+  SQL beside its result, and the console enforces read-only access
+  (SELECT/WITH only, statement blocklist, row cap).
+- **The ML is evaluated honestly** — the severity model is always compared
+  to the majority-class baseline. On this synthetic dataset the features
+  carry little signal and the app says so, because detecting a no-signal
+  dataset is the skill, not inflating accuracy.
+- **Duplicate detection is configurable** — choose the key columns and time
+  window; flagged groups stay reviewable instead of being silently dropped
+  (the pattern used for de-duplicating tickets/alerts in case-management
+  systems).
+
+---
+
+## 📁 Project structure
+
+```
+├── app.py                      # Streamlit application (UI layer only)
+├── cybersecurity_attacks.csv   # raw dataset (Kaggle: "Cybersecurity Attacks")
+├── cyberlens.db                # SQLite warehouse (auto-generated, gitignored)
+├── requirements.txt
+├── src/
+│   ├── etl.py                  # extract / transform / validate
+│   ├── db.py                   # warehouse build + guarded queries
+│   ├── sql_library.py          # curated SQL analyses
+│   ├── scoring.py              # risk scoring + triage queues
+│   ├── ml.py                   # classifier, anomaly detection, forecast
+│   └── quality.py              # quality score + near-duplicate detection
+└── tests/
+    └── test_pipeline.py        # pytest: ETL schema, score bounds, dedup, SQL guard
 ```
 
 ---
 
-## 📊 Usage
+## 📊 Dataset
 
-Once the application launches, your default web browser will open to the local Streamlit server (typically `http://localhost:8501`). Use the interactive sidebar and filters to explore different attack vectors, port statistics, and service vulnerabilities.
+[Kaggle — Cybersecurity Attacks](https://www.kaggle.com/datasets/teamincribo/cyber-security-attacks)
+(~40K synthetic network telemetry events, 2020–2023: IPs, ports, protocols,
+attack types, severity, anomaly scores, IoC/alert flags, geo data).
+Being synthetic, it is ideal for demonstrating pipeline and evaluation
+discipline; the README and app label its limits explicitly.
 
 ---
+
+## 🗺️ Roadmap
+
+- [ ] Streamlit Cloud deployment
+- [ ] Swap SQLite for Snowflake/Postgres behind the same query layer
+- [ ] Scheduled ETL (cron/Airflow) with incremental loads
+- [ ] Alerting webhook when P1 queue exceeds a threshold
 
 ## 👨‍💻 Author
 
-**Om Rajale**
-- GitHub: [@om-rajale](https://github.com/om-rajale)
+**Om Rajale** — [GitHub @om-rajale](https://github.com/om-rajale) ·
+[LinkedIn](https://linkedin.com/in/om-rajale-432599296)
